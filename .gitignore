@@ -9,3 +9,6 @@ coverage/
 *.bundle
 .aistudio/
 *.tar.gz
+
+# User database and encryption key
+/data/
