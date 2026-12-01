@@ -1,260 +1,122 @@
-import React from 'react';
-import { CreditCard as CardIcon, Clock, AlertTriangle, Plus, ChevronRight, CheckCircle2, Zap, RefreshCw, ShieldCheck, Lock } from 'lucide-react';
-import { CreditCard } from '../types';
+import React, { useState } from 'react';
+import { Building2, Plus } from 'lucide-react';
+import { api, dollars, type Bank, type Card, type State } from '../api';
+import { productById } from '../engine/catalog';
+import { field, link, muted, panel, primary, secondary } from '../ui';
+import { CardModal } from './CardModal';
 
-interface WalletViewProps {
-  cards: CreditCard[];
-  onSelectCreditPrompt: (creditText: string) => void;
-  onOpenAddCard: () => void;
-  onOpenPlaid?: () => void;
-  onSyncPlaid?: () => void;
-  isSyncingPlaid?: boolean;
-  lastPlaidSync?: string;
-  compact?: boolean; // For desktop 360px right panel
-}
+interface Props { state: State; onState: (s: State) => void; toast: (m: string) => void; isDemo: boolean }
 
-export const WalletView: React.FC<WalletViewProps> = ({
-  cards,
-  onSelectCreditPrompt,
-  onOpenAddCard,
-  onOpenPlaid,
-  onSyncPlaid,
-  isSyncingPlaid = false,
-  lastPlaidSync,
-  compact = false,
-}) => {
-  const totalBalance = cards.reduce((acc, c) => acc + c.balance, 0);
-  const totalLimit = cards.reduce((acc, c) => acc + c.creditLimit, 0);
-  const overallUtil = totalLimit > 0 ? Math.round((totalBalance / totalLimit) * 100) : 0;
-  const plaidCardsCount = cards.filter((c) => c.isPlaidConnected).length;
+const ago = (iso: string | null | undefined) => {
+  if (!iso) return 'never';
+  const h = (Date.now() - new Date(iso).getTime()) / 3600_000;
+  return h < 1 ? 'just now' : h < 24 ? `${Math.floor(h)}h ago` : `${Math.floor(h / 24)}d ago`;
+};
+
+export const WalletView: React.FC<Props> = ({ state, onState, toast, isDemo }) => {
+  const [editing, setEditing] = useState<Card | 'new' | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const act = async (method: string, path: string, body?: unknown) => {
+    setBusy(true);
+    try {
+      const s = await api<State>(method, path, body);
+      onState(s);
+      if (s.message) toast(s.message);
+    } catch (e: any) { toast(e.message); } finally { setBusy(false); }
+  };
+
+  const connect = async (bank?: Bank) => {
+    const Plaid = (window as any).Plaid;
+    if (!Plaid) return toast("Plaid didn't load. Check your internet connection and refresh.");
+    setBusy(true);
+    try {
+      const { linkToken } = await api<{ linkToken: string }>('POST', '/plaid/link-token', { bankId: bank?.id });
+      Plaid.create({
+        token: linkToken,
+        onSuccess: (publicToken: string, meta: any) => bank
+          ? act('POST', `/plaid/refresh/${bank.id}`, {})
+          : act('POST', '/plaid/exchange', { publicToken, institution: meta?.institution?.name }),
+        onExit: (err: any) => { setBusy(false); if (err) toast(err.display_message || 'The bank login did not finish.'); },
+      }).open();
+    } catch (e: any) { toast(e.message); setBusy(false); }
+  };
 
   return (
-    <div className={`space-y-4 ${compact ? 'p-1' : 'p-4 max-w-xl mx-auto'}`}>
-      {/* Wallet Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-[#191919] dark:text-white">
-            Wallet
-          </h2>
-          <p className="text-xs text-[#737373] dark:text-[#9e9e9e] mt-0.5">
-            {cards.length} cards · ${totalBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} balance ({overallUtil}% used)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {onOpenPlaid && (
-            <button
-              type="button"
-              onClick={onOpenPlaid}
-              title="Connect cards securely via Plaid"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#111] dark:bg-white text-white dark:text-[#111] hover:opacity-90 transition-opacity cursor-pointer shadow-2xs"
-            >
-              <Zap className="w-3.5 h-3.5 text-amber-300 dark:text-[#74455d]" />
-              <span>Plaid Link</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenAddCard}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#f0ebe6] hover:bg-[#e6e0d9] dark:bg-[#28262a] dark:hover:bg-[#323035] text-[#191919] dark:text-white transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#74455d] dark:text-[#c98bb1]" />
-            <span>Add Card</span>
-          </button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Wallet</h1>
+        <div className="flex gap-2">
+          {state.plaid && !(isDemo && state.plaid === 'production') && <button type="button" className={secondary} disabled={busy} onClick={() => connect()}><Building2 className="w-4 h-4" />Connect bank{state.plaid === 'sandbox' ? ' (test)' : ''}</button>}
+          <button type="button" className={primary} onClick={() => setEditing('new')}><Plus className="w-4 h-4" />Add card</button>
         </div>
       </div>
+      {isDemo && <p className={`${muted} text-sm`}>These cards are sample data.</p>}
 
-      {/* PLAID LIVE CONNECTION BANNER */}
-      <div className="p-3.5 rounded-xl border border-[#e8e4df] dark:border-[#2f2d31] bg-gradient-to-r from-[#faf8f5] to-[#f4eee8] dark:from-[#201f22] dark:to-[#27252a] flex items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#111] dark:bg-white text-white dark:text-[#111] flex items-center justify-center font-black text-sm shrink-0">
-            ☵
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[#191919] dark:text-white truncate">
-                {plaidCardsCount > 0 ? `Plaid Multi-Card Sync (${plaidCardsCount} connected)` : 'Plaid Bank Connection'}
-              </span>
-              <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                Active
-              </span>
-            </div>
-            <div className="text-[10px] text-[#737373] dark:text-[#9e9e9e] truncate mt-0.5">
-              {lastPlaidSync ? `Last synced ${lastPlaidSync}` : 'Auto-syncs balances, statement dates & credit limits'}
-            </div>
+      {state.banks.map((b) => (
+        <div key={b.id} className={`${panel} p-4 flex flex-wrap items-center justify-between gap-3 text-sm`}>
+          <div><span className="font-medium">{b.institution}</span>{b.error && <p className="text-amber-700 dark:text-amber-400 mt-0.5">{b.error}</p>}</div>
+          <div className="flex gap-4">
+            {b.status === 'reconnect'
+              ? <button type="button" className={link} disabled={busy} onClick={() => connect(b)}>Reconnect</button>
+              : <button type="button" className={link} disabled={busy} onClick={() => act('POST', `/plaid/refresh/${b.id}`, {})}>Refresh</button>}
+            <button type="button" className={`${muted} hover:underline cursor-pointer`} disabled={busy} onClick={() => { if (window.confirm(`Disconnect ${b.institution} and remove its cards and purchases?`)) act('DELETE', `/plaid/${b.id}`); }}>Disconnect</button>
           </div>
         </div>
+      ))}
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {onSyncPlaid && (
-            <button
-              type="button"
-              disabled={isSyncingPlaid}
-              onClick={onSyncPlaid}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#302e33] border border-[#d8d2cb] dark:border-[#423f45] text-[#191919] dark:text-white hover:bg-[#ede7e1] dark:hover:bg-[#3a373e] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3 h-3 ${isSyncingPlaid ? 'animate-spin text-[#74455d] dark:text-[#c98bb1]' : ''}`} />
-              <span className="hidden sm:inline">{isSyncingPlaid ? 'Syncing...' : 'Sync Now'}</span>
-            </button>
-          )}
-
-          {onOpenPlaid && (
-            <button
-              type="button"
-              onClick={onOpenPlaid}
-              className="text-xs font-bold text-[#74455d] dark:text-[#c98bb1] hover:underline px-1 cursor-pointer"
-            >
-              Connect More
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Cards List */}
-      <div className="space-y-3">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#9e9e9e]">
-          Cards
-        </div>
-
-        {cards.map((card) => {
-          const utilization = Math.round((card.balance / card.creditLimit) * 100);
-          const isLow = utilization <= 10;
-          const isModerate = utilization > 10 && utilization <= 30;
-
+      {state.cards.length === 0 && <div className={`${panel} p-8 text-center ${muted}`}>No cards yet. Add one to get started.</div>}
+      <ul className="space-y-3">
+        {state.cards.map((c) => {
+          const p = productById(c.productId);
+          const unknown = !p && !c.customRates;
+          const pct = c.creditLimit ? Math.max(0, Math.round((c.balance / c.creditLimit) * 100)) : null;
           return (
-            <div
-              key={card.id}
-              className="bg-white dark:bg-[#201f22] border border-[#e8e4df] dark:border-[#2f2d31] rounded-xl p-4 shadow-xs transition-all hover:border-[#cfc7be] dark:hover:border-[#413e44]"
-            >
-              {/* Card Title & Balance */}
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-semibold text-[#191919] dark:text-white">
-                      {card.name}
-                    </span>
-                    <span className="text-[10px] text-[#8c8c8c] font-mono">•• {card.last4}</span>
-                    {card.isPlaidConnected && (
-                      <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-sm bg-blue-500/15 text-blue-700 dark:text-blue-300 flex items-center gap-0.5">
-                        ☵ Plaid
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[#737373] dark:text-[#9e9e9e] mt-0.5">
-                    {card.multiplierCategories[0]?.category}
-                  </div>
+            <li key={c.id} className={`${panel} p-5 ${c.active ? '' : 'opacity-60'}`}>
+              <div className="flex items-start gap-3">
+                <span className="w-9 h-6 rounded mt-0.5 shrink-0" style={{ background: p?.color ?? '#8b8680' }} aria-hidden />
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold truncate">{c.name}{c.last4 && <span className={`${muted} font-normal text-sm`}> ••{c.last4}</span>}</p>
+                  <p className={`${muted} text-sm mt-0.5`}>
+                    {dollars(c.balance)}{c.creditLimit ? ` of ${dollars(c.creditLimit)}` : ''}{pct !== null ? ` · ${pct}% used` : ''}
+                    {c.source === 'plaid' ? ` · updated ${ago(c.lastSyncedAt)}` : ''}
+                  </p>
+                  {unknown && <p className="text-amber-700 dark:text-amber-400 text-sm mt-1">Choose which card this is, so I know its rewards.</p>}
+                  {c.stale && <p className="text-amber-700 dark:text-amber-400 text-sm mt-1">{c.syncError ?? 'This balance is out of date.'}</p>}
                 </div>
-
-                <div className="text-right">
-                  <div className="text-sm font-bold text-[#191919] dark:text-white tracking-tight">
-                    ${card.balance.toFixed(2)}
-                  </div>
-                  <div className="text-[10px] text-[#8c8c8c]">balance</div>
-                </div>
+                <button type="button" className={`${link} text-sm`} onClick={() => setEditing(c)}>{unknown ? 'Choose' : 'Edit'}</button>
               </div>
-
-              {/* Utilization progress bar */}
-              <div className="mb-3">
-                <div className="flex items-center justify-between text-[10px] text-[#737373] dark:text-[#9e9e9e] mb-1">
-                  <span
-                    className={`font-medium ${
-                      isLow
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : isModerate
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                    }`}
-                  >
-                    {utilization}% used · {isLow ? 'Low' : isModerate ? 'Moderate' : 'High'}
-                  </span>
-                  <span>
-                    ${card.balance.toFixed(2)} of ${card.creditLimit.toLocaleString()}
-                  </span>
-                </div>
-                <div className="h-1.5 bg-[#eae5df] dark:bg-[#2e2c30] rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      card.id === 'amex-gold'
-                        ? 'bg-[#74455d] dark:bg-[#c98bb1]'
-                        : isLow
-                        ? 'bg-emerald-500'
-                        : isModerate
-                        ? 'bg-amber-500'
-                        : 'bg-rose-500'
-                    }`}
-                    style={{ width: `${Math.min(100, Math.max(4, utilization))}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Statement & Due Dates */}
-              <div className="flex items-center justify-between pt-2.5 border-t border-[#f2ede8] dark:border-[#2b292c] text-[11px] text-[#737373] dark:text-[#9e9e9e]">
-                <span>
-                  Closes {card.statementCloseDate} · in {card.statementCloseDays} days
-                </span>
-                <span className="text-[#191919] dark:text-white font-medium">
-                  Due {card.paymentDueDate}
-                </span>
-              </div>
-            </div>
+              <label className={`${muted} text-sm flex items-center gap-2 mt-3 cursor-pointer w-fit`}>
+                <input type="checkbox" checked={c.active} disabled={busy} onChange={(e) => act('PATCH', `/cards/${encodeURIComponent(c.id)}/active`, { active: e.target.checked })} />Use in recommendations
+              </label>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {/* EXPIRING CREDITS Section */}
-      <div className="pt-2">
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#9e9e9e]">
-            Expiring Credits
-          </span>
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/50 flex items-center gap-1">
-            <Clock className="w-3 h-3" /> $20.00 ends in 3 days
-          </span>
-        </div>
-
-        <div className="space-y-2">
-          <div
-            onClick={() => onSelectCreditPrompt('Where can I spend my $10 dining credit before Oct 31?')}
-            className="bg-white dark:bg-[#201f22] border border-[#e8e4df] dark:border-[#2f2d31] hover:border-[#74455d] dark:hover:border-[#c98bb1] rounded-xl p-3 shadow-xs transition-all flex items-center justify-between cursor-pointer group"
-          >
-            <div>
-              <div className="text-xs font-semibold text-[#191919] dark:text-white group-hover:text-[#74455d] dark:group-hover:text-[#c98bb1] transition-colors">
-                $10 dining credit
-              </div>
-              <div className="text-[11px] text-[#737373] dark:text-[#9e9e9e] mt-0.5">
-                Amex Gold · ends Oct 31
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-xs font-bold text-[#191919] dark:text-white">$10.00</span>
-              <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                3 days left
-              </div>
-            </div>
-          </div>
-
-          <div
-            onClick={() => onSelectCreditPrompt('How do I activate my $10 Uber credit this month?')}
-            className="bg-white dark:bg-[#201f22] border border-[#e8e4df] dark:border-[#2f2d31] hover:border-[#74455d] dark:hover:border-[#c98bb1] rounded-xl p-3 shadow-xs transition-all flex items-center justify-between cursor-pointer group"
-          >
-            <div>
-              <div className="text-xs font-semibold text-[#191919] dark:text-white group-hover:text-[#74455d] dark:group-hover:text-[#c98bb1] transition-colors">
-                $10 Uber credit
-              </div>
-              <div className="text-[11px] text-[#737373] dark:text-[#9e9e9e] mt-0.5">
-                Amex Gold · ends Oct 31
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-xs font-bold text-[#191919] dark:text-white">$10.00</span>
-              <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                3 days left
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <Checking key={`${state.settings.checkingBalance}|${state.settings.emergencyBuffer}`} state={state} onSave={(b) => act('PUT', '/settings', b)} />
+      {editing && <CardModal card={editing === 'new' ? null : editing} testCards={state.plaid === 'sandbox'} onClose={() => setEditing(null)} onState={onState} toast={toast} />}
     </div>
+  );
+};
+
+const Checking: React.FC<{ state: State; onSave: (b: object) => void }> = ({ state, onSave }) => {
+  const { checkingBalance, emergencyBuffer } = state.settings;
+  const [checking, setChecking] = useState(checkingBalance === null ? '' : String(checkingBalance));
+  const [buffer, setBuffer] = useState(String(emergencyBuffer));
+  const changed = checking !== (checkingBalance === null ? '' : String(checkingBalance)) || buffer !== String(emergencyBuffer);
+  return (
+    <form className={`${panel} p-5`} onSubmit={(e) => { e.preventDefault(); onSave({ checkingBalance: checking.trim() === '' ? null : Number(checking), emergencyBuffer: Number(buffer) }); }}>
+      <h2 className="font-semibold">Checking account</h2>
+      <p className={`${muted} text-sm mt-0.5`}>The cash in your bank account. Used to check whether you can afford something.</p>
+      {state.settings.checkingFrom && <p className={`${muted} text-sm mt-1`}>From {state.settings.checkingFrom.bank}, updated {ago(state.settings.checkingFrom.at)}. It updates automatically.</p>}
+      {!state.settings.checkingFrom && state.plaid && <p className={`${muted} text-sm mt-1`}>{state.banks.length ? 'You typed this balance. Click Refresh on your bank to use its balance instead.' : 'Connect a bank to fill this in automatically.'}</p>}
+      {state.settings.checkingStale && <p className="text-amber-700 dark:text-amber-400 text-sm mt-1">This balance is out of date. Refresh your bank.</p>}
+      <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
+        <label>Current balance<input className={`${field} mt-1.5`} inputMode="decimal" placeholder="Not set" value={checking} onChange={(e) => setChecking(e.target.value)} /></label>
+        <label>Cushion to always keep<input className={`${field} mt-1.5`} inputMode="decimal" value={buffer} onChange={(e) => setBuffer(e.target.value)} required /></label>
+      </div>
+      {changed && <button className={`${primary} mt-4`}>Save</button>}
+    </form>
   );
 };
