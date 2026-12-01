@@ -23,16 +23,13 @@ import {
   PRESET_SPENDING_PROFILES,
   USER_CURRENT_SPENDING_PROFILE,
   matchCardsForProfile,
-  convertCatalogCardToCreditCard,
 } from '../utils/cardMatcher';
-import { CreditCard } from '../types';
 
 interface CardMatcherModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userCards: CreditCard[];
+  userCards: { name: string }[];
   onEnrollCard: (card: CatalogCard) => void;
-  onAskCopilot: (prompt: string) => void;
 }
 
 export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
@@ -40,7 +37,6 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
   onClose,
   userCards,
   onEnrollCard,
-  onAskCopilot,
 }) => {
   // Always invoke hooks before any conditional returns
   const [selectedPresetName, setSelectedPresetName] = useState<string>(
@@ -131,10 +127,10 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                   id="card-matcher-title"
                   className="text-base sm:text-lg font-bold text-[#191919] dark:text-white tracking-tight"
                 >
-                  Card Matcher based on Spending History
+                  Find a new card
                 </h2>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  New User Onboarding
+                  Estimates
                 </span>
               </div>
               <p className="text-xs text-[#737373] dark:text-[#9e9e9e]">
@@ -176,14 +172,14 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                 <div>
                   <div className="flex items-center gap-1 text-[11px] font-bold text-[#74455d] dark:text-[#c98bb1]">
                     <span>⭐</span>
-                    <span className="truncate">Your October</span>
+                    <span className="truncate">Sample month</span>
                   </div>
                   <div className="text-[10px] text-[#737373] dark:text-[#9e9e9e] mt-0.5">
                     $1,450.40/mo
                   </div>
                 </div>
                 <div className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 mt-1">
-                  Active Data
+                  Example
                 </div>
               </button>
 
@@ -427,7 +423,7 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                   className="w-full py-2 px-3 rounded-lg border border-[#e2dcd4] dark:border-[#353338] text-xs font-medium text-[#525252] dark:text-[#a3a3a3] hover:text-[#191919] dark:hover:text-white hover:bg-[#f5f1eb] dark:hover:bg-[#28262a] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset to Actual</span>
+                  <span>Reset</span>
                 </button>
               </div>
             </div>
@@ -597,28 +593,17 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                     ))}
                   </div>
 
-                  {/* Action Buttons: Enroll & Add to Wallet / Ask Copilot */}
+                  {/* Action Buttons: Add to Wallet / Ask Copilot */}
                   <div className="mt-4 pt-3.5 border-t border-[#f0ece7] dark:border-[#2c2a2e] flex flex-wrap items-center justify-between gap-2.5">
                     <div className="text-[11px] text-[#737373] dark:text-[#9e9e9e]">
                       Top category: <span className="font-semibold text-[#191919] dark:text-white">{topEarningCategory}</span> (${result.categoryBreakdownAnnual[topEarningCategory.toLowerCase().includes('dining') ? 'dining' : topEarningCategory.toLowerCase().includes('grocer') ? 'groceries' : topEarningCategory.toLowerCase().includes('travel') ? 'travel' : topEarningCategory.toLowerCase().includes('rent') ? 'rent' : 'shoppingAndRetail']?.toFixed(0)}/yr)
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onAskCopilot(`Should I apply for ${card.name} based on my spending?`);
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-[#e2ddd6] dark:border-[#353338] text-xs font-medium text-[#525252] dark:text-[#a3a3a3] hover:text-[#191919] dark:hover:text-white hover:bg-[#f5f1eb] dark:hover:bg-[#28262a] transition-colors cursor-pointer flex items-center gap-1.5"
-                      >
-                        <span>Ask Copilot</span>
-                      </button>
-
                       {alreadyEnrolled ? (
                         <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                           <Check className="w-3.5 h-3.5" />
-                          <span>Enrolled in Wallet</span>
+                          <span>In your wallet</span>
                         </div>
                       ) : (
                         <button
@@ -627,7 +612,7 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                           className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#74455d] hover:bg-[#60354a] dark:bg-[#c98bb1] dark:hover:bg-[#d8a1c3] dark:text-[#191919] transition-all cursor-pointer shadow-xs"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Enroll & Add to Wallet</span>
+                          <span>Add to Wallet</span>
                         </button>
                       )}
                     </div>
@@ -645,7 +630,7 @@ export const CardMatcherModal: React.FC<CardMatcherModalProps> = ({
                 How RocketRewards Matches Cards Deterministically
               </h5>
               <p className="text-[11.5px] text-[#666666] dark:text-[#b8b8b8] leading-relaxed">
-                Rather than relying on generic affiliate rankings, our engine calculates category-by-category multiplier yield on your actual annual dollar volume, deducts the annual fee, accounts for statement credits up to fee parity, and valuations point currencies (e.g. 1.25¢ for Chase Ultimate Rewards). Adding a card immediately activates it in your Copilot swipe recommendations.
+                Rather than relying on generic affiliate rankings, our engine calculates category-by-category multiplier yield on the spending you enter, deducts the annual fee, accounts for statement credits up to fee parity, and valuations point currencies (e.g. 1.25¢ for Chase Ultimate Rewards).
               </p>
             </div>
           </div>

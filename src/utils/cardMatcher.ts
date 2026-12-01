@@ -6,8 +6,6 @@
  * the mathematically optimal card match.
  */
 
-import { CreditCard } from '../types';
-
 export interface MonthlySpendingProfile {
   name: string;
   description: string;
@@ -134,10 +132,10 @@ export const PRESET_SPENDING_PROFILES: MonthlySpendingProfile[] = [
   },
 ];
 
-// Actual October Spending in RocketRewards ($1,450.40/mo)
+// Sample starting point. Not read from anyone's account.
 export const USER_CURRENT_SPENDING_PROFILE: MonthlySpendingProfile = {
-  name: 'Your October Spending History',
-  description: 'Calculated from your actual $1,450.40 monthly account history',
+  name: 'Sample Monthly Spending',
+  description: 'An example budget of $1,450.40 a month',
   dining: 412.60,
   groceries: 284.10,
   travel: 245.00,
@@ -154,7 +152,7 @@ export const CARD_CATALOG: CatalogCard[] = [
     name: 'American Express Gold',
     issuer: 'American Express',
     network: 'amex',
-    annualFee: 250,
+    annualFee: 325,
     annualCredits: 240, // $120 dining + $120 uber cash
     creditDetails: '$120 annual dining credit + $120 Uber Cash ($240 total)',
     colorHex: '#d4af37',
@@ -187,19 +185,19 @@ export const CARD_CATALOG: CatalogCard[] = [
     issuer: 'Chase',
     network: 'visa',
     annualFee: 95,
-    annualCredits: 50, // $50 hotel credit
-    creditDetails: '$50 annual Chase Travel hotel credit',
+    annualCredits: 100, // hotel credit
+    creditDetails: '$100 annual Chase Travel hotel credit',
     colorHex: '#1d4ed8',
     bestFor: 'Dining, Travel & Select Streaming',
     isStarterFriendly: false,
     pointValuationCents: 1.25, // Ultimate Rewards 1.25c portal redemption
     multipliers: {
       dining: 3,
-      groceries: 3, // Online grocery
+      groceries: 1, // 3x is online grocery only
       travel: 2,
       streamingAndBills: 3,
       shoppingAndRetail: 1,
-      gas: 1,
+      gas: 3,
       rent: 1,
       baseline: 1,
     },
@@ -212,7 +210,7 @@ export const CARD_CATALOG: CatalogCard[] = [
   },
   {
     id: 'capital-one-savor-match',
-    name: 'Capital One SavorOne Cash Rewards',
+    name: 'Capital One Savor',
     issuer: 'Capital One',
     network: 'mastercard',
     annualFee: 0,
@@ -548,49 +546,13 @@ export function matchCardsForProfile(
   });
 }
 
-/**
- * Converts a matched catalog card into an enrolled CreditCard format
- * so the user can immediately add it to their RocketRewards wallet.
- */
-export function convertCatalogCardToCreditCard(card: CatalogCard): CreditCard {
-  return {
-    id: `${card.id}-${Date.now().toString().slice(-4)}`,
-    name: card.name,
-    issuer: card.issuer,
-    last4: Math.floor(1000 + Math.random() * 9000).toString(),
-    network: card.network,
-    balance: 0.0,
-    creditLimit: card.annualFee > 0 ? 10000.0 : 6000.0,
-    statementCloseDate: 'Nov 18',
-    statementCloseDays: 14,
-    paymentDueDate: 'Dec 13',
-    paymentDueDays: 39,
-    colorHex: card.colorHex,
-    multiplierCategories: [
-      {
-        category: 'Top Matched Category',
-        multiplier: Math.max(...Object.values(card.multipliers)),
-        description: card.bestFor,
-      },
-      {
-        category: 'All other purchases',
-        multiplier: card.multipliers.baseline,
-        description: `${card.multipliers.baseline}x base rate`,
-      },
-    ],
-    activeCredits:
-      card.annualCredits > 0
-        ? [
-            {
-              id: `credit-${card.id}`,
-              title: card.creditDetails,
-              amount: Math.round(card.annualCredits / 12),
-              remaining: Math.round(card.annualCredits / 12),
-              expirationDate: 'Nov 30',
-              daysLeft: 26,
-              category: 'Welcome Credit',
-            },
-          ]
-        : undefined,
+/** Which verified card (see src/engine/catalog.ts) a match corresponds to, if any. */
+export function productForMatch(matchId: string): string | null {
+  const map: Record<string, string> = {
+    'amex-gold-match': 'amex-gold',
+    'chase-sapphire-match': 'chase-sapphire-preferred',
+    'capital-one-savor-match': 'capital-one-savor',
+    'citi-double-match': 'citi-double-cash',
   };
+  return map[matchId] ?? null;
 }

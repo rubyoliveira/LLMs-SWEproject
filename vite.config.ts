@@ -1,22 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
-  return {
-    plugins: [react(), tailwindcss()],
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
-    },
-    server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
-    },
-  };
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    // HMR can be turned off with DISABLE_HMR=true (used by AI Studio).
+    hmr: process.env.DISABLE_HMR !== 'true',
+    // data/ holds the user database. Never serve or watch it, or the server code.
+    watch: process.env.DISABLE_HMR === 'true' ? null : { ignored: ['**/data/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,db}', '**/.git/**', '**/data/*.db*', '**/data/*.key', '**/server/**', '**/server.ts'] },
+  },
 });
