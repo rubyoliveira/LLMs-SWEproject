@@ -36,7 +36,7 @@ export const Header: React.FC<{ tab: Tab; onTab: (t: Tab) => void; menu: MenuIte
     <>
       <header className="sticky top-0 z-30 bg-[#f7f6f4]/95 dark:bg-[#171718]/95 border-b border-[#e9e6e2] dark:border-[#272629]">
         <div className="max-w-4xl mx-auto h-16 px-4 grid grid-cols-[1fr_auto_1fr] items-center">
-          <span className="font-bold tracking-tight">RocketRewards</span>
+          <span className="flex items-center gap-2.5 font-bold tracking-tight"><img src="/icons/icon-192.png" alt="" width={36} height={36} className="w-9 h-9 shrink-0" />RocketRewards</span>
           <nav className="hidden sm:flex gap-1"><Tabs tab={tab} onTab={onTab} /></nav>
           <span className="sm:hidden" />
           <div className="relative justify-self-end" ref={box}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpret } from '../src/engine/interpret.ts';
-import { safeSpend } from '../src/engine/recommend.ts';
+import { owedWarning, safeSpend } from '../src/engine/recommend.ts';
 import { nextStatementDate, iso } from '../src/engine/dates.ts';
 import type { WalletCard } from '../src/engine/types.ts';
 import { card, NOW } from './helpers.ts';
@@ -12,17 +12,25 @@ const run = (prompt: string, cards: WalletCard[], checking: number | null = 820,
 };
 const starter = card('citi-double-cash', { creditLimit: 500 });
 
+describe('Spending warning', () => {
+  const w = (owed: number, checkingBalance: number | null, checkingStale = false) => owedWarning(owed, { checkingBalance, emergencyBuffer: 200, checkingStale });
+  it('shows when more is owed than is in checking', () => expect(w(5430, 110)?.reason).toBe("You owe $5430.00 on your cards and have $110.00 in checking. You're $5320.00 over."));
+  it('not when checking covers it, exactly or more, or is unknown', () => expect([w(100, 100), w(0, 0), w(50, 820), w(900, null)]).toEqual([null, null, null, null]));
+  it('negative checking', () => expect([w(0, -5)?.headline, w(-20, -5)?.headline]).toEqual(['Your checking balance is below zero.', 'Your checking balance is below zero.']));
+  it('says when the balance is out of date', () => expect(w(900, 100, true)?.reason).toContain('out of date'));
+});
+
 describe('Safe-spend', () => {
   it('$180 on a $500 limit: pay $130 early', () => {
     const r = run('Can I afford $180 headphones?', [starter]);
     expect([r.verdict, r.payEarly, r.utilAfter, r.checkingAfter, r.payBy]).toEqual(['pay_early', 130, 36, 640, '2026-12-15']);
   });
-  it('Plaid Diamond, $180 with $100 in checking: the purchase and the pay-down are separate numbers', () => {
-    const r = run('Can I afford $180 headphones?', [card('plaid-diamond', { balance: 410, creditLimit: 2000 })], 100);
+  it('Plaid Diamond, $180 with $190 in checking: the purchase and the pay-down are separate numbers', () => {
+    const r = run('Can I afford $180 headphones?', [card('plaid-diamond', { balance: 410, creditLimit: 2000 })], 190);
     expect([r.balanceBefore, r.balanceAfter, r.utilBefore, r.utilAfter, r.payEarly]).toEqual([410, 590, 20.5, 29.5, 390]);
-    expect([r.verdict, r.checkingAfter]).toEqual(['not_safe', -80]);
+    expect([r.verdict, r.checkingAfter]).toEqual(['not_safe', 10]);
     expect(r.headline).toContain('already below your $200.00 cushion');
-    expect(r.reason).toBe('Your checking account balance is $100.00. Paying for this would leave -$80.00.');
+    expect(r.reason).toBe('Your checking account balance is $190.00. Paying for this would leave $10.00.');
   });
   it('enough for the purchase but not the pay-down: blames the balance, not the purchase', () => {
     const r = run('Can I afford $50 shoes?', [card('plaid-diamond', { balance: 410, creditLimit: 2000 })], 400);

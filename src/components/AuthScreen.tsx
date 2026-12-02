@@ -24,7 +24,7 @@ export const AuthScreen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-center p-4">
-      <div className="w-12 h-12 rounded-2xl bg-[#74455d] dark:bg-[#c98bb1] text-white dark:text-[#181517] font-bold flex items-center justify-center mb-4">RR</div>
+      <img src="/icons/icon-512.png" alt="" width={96} height={96} className="w-24 h-24 mb-4" />
       <h1 className="text-2xl font-bold tracking-tight">RocketRewards</h1>
       <p className={`${muted} text-sm mt-1 mb-6`}>Know which card to use before you pay.</p>
       <div className={`${panel} w-full max-w-sm p-6`}>

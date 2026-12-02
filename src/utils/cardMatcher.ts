@@ -553,6 +553,8 @@ export function productForMatch(matchId: string): string | null {
     'chase-sapphire-match': 'chase-sapphire-preferred',
     'capital-one-savor-match': 'capital-one-savor',
     'citi-double-match': 'citi-double-cash',
+    'blue-cash-everyday-match': 'amex-blue-cash-everyday',
+    'capital-one-venture-x-match': 'capital-one-venture-x',
   };
   return map[matchId] ?? null;
 }

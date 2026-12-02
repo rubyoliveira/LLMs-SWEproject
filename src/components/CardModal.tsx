@@ -61,7 +61,11 @@ export const CardModal: React.FC<Props> = ({ card, startWith, testCards, onClose
         <label className="block font-medium">Which card is it?
           <select className={`${field} mt-1.5`} value={pick} onChange={(e) => choose(e.target.value)} required>
             <option value="" disabled>Choose a card</option>
-            {CARD_PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {[...new Set(CARD_PRODUCTS.map((p) => p.issuer))].sort().map((issuer) => (
+              <optgroup key={issuer} label={issuer}>
+                {CARD_PRODUCTS.filter((p) => p.issuer === issuer).sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </optgroup>
+            ))}
             {(testCards || product?.sandbox) && <optgroup label="Plaid test cards">{PLAID_TEST_CARDS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
             <option value="custom">My card isn't listed</option>
           </select>

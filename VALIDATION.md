@@ -6,7 +6,7 @@ Last run 2026-11-30 with `npm test`. Run `npm run validate` for one line per cas
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| 5 real-card cases match issuer terms | **Pass**, 6 of 6 | `tests/realCards.test.ts` |
+| 5 real-card cases match issuer terms | **Pass**, 18 of 18 | `tests/realCards.test.ts` |
 | 20 stress prompts are rejected or answered with a question | **Pass**, 20 of 20, with a Gemini stand-in that hallucinates on purpose and again with real Gemini | `tests/stressPrompts.test.ts`, `tests/live.test.ts` |
 | Login enforced, users can't see each other's data | **Pass** | `tests/auth.test.ts` |
 
@@ -22,8 +22,23 @@ Expected values in the tests were typed by hand from these pages, read 2026-11-3
 | Citi Double Cash | [issuer](https://www.citi.com/credit-cards/citi-double-cash-credit-card) | Pass |
 | Capital One Savor | [issuer](https://www.capitalone.com/credit-cards/savor/) | Pass |
 | Wells Fargo Active Cash | [issuer](https://creditcards.wellsfargo.com/active-cash-credit-card/) | Pass |
+| American Express Platinum | [issuer](https://www.americanexpress.com/us/credit-cards/card/platinum/) | Pass, read 2026-12-02 |
+| American Express Blue Cash Everyday | [issuer](https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/) | Pass, read 2026-12-02 |
+| American Express Blue Cash Preferred | [issuer](https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/) | Pass, read 2026-12-02 |
+| Chase Freedom Flex | [issuer](https://creditcards.chase.com/cash-back-credit-cards/freedom/flex) | Pass, read 2026-12-02 |
+| Chase Sapphire Reserve | [issuer](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve) | Pass, read 2026-12-02 |
+| Robinhood Gold Card | [issuer](https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/) | Pass, read 2026-12-02 |
+| Capital One Venture X | [issuer](https://www.capitalone.com/credit-cards/venture-x/) | Pass, read 2026-12-02 |
+| Capital One Venture | [issuer](https://www.capitalone.com/credit-cards/venture/) | Pass, read 2026-12-02 |
+| Capital One Quicksilver | [issuer](https://www.capitalone.com/credit-cards/quicksilver/) | Pass, read 2026-12-02 |
+| Wells Fargo Autograph | [issuer](https://creditcards.wellsfargo.com/autograph-visa-credit-card/) | Pass, read 2026-12-02 |
+| Citi Strata Premier | [issuer](https://www.citi.com/credit-cards/citi-strata-premier-credit-card) | Pass, read 2026-12-02 |
+| Discover it Cash Back | [issuer](https://www.discover.com/credit-cards/cash-back/it-card.html) | Pass, read 2026-12-02 |
 
 Notes
+- Only rates that apply wherever you pay are used. Rates that need a booking site (Chase Travel, AmexTravel, Capital One Travel, cititravel.com, Robinhood's portal) or quarterly activation (Freedom Flex, Discover it) are left out, so those cards can only be under-counted, never over-counted. Each card's notes in `src/engine/catalog.ts` say what was left out.
+- Networks for Freedom Flex, Venture and Quicksilver aren't stated on their pages, so they're left blank. Those cards are skipped at Costco (Visa only).
+- The Amex Green Card page now redirects to Amex's list of cards, so it was not added.
 - The pages were read by an automated tool. Someone on the team should open each one and confirm before the presentation.
 - The Gold page was cut off. Its $325 fee and the superstore exclusion came from a search of americanexpress.com; the exclusion terms are dated 2025.
 - Costco taking only Visa is general knowledge, not from a card issuer page.

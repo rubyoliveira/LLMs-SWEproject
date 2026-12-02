@@ -1,5 +1,5 @@
 import type { Category, Settings, Txn, WalletCard } from './engine/types';
-import type { CardResult, SafeSpend } from './engine/recommend';
+import type { Block, CardResult, SafeSpend } from './engine/recommend';
 import type { Confirmed, Option } from './engine/interpret';
 
 export type Card = WalletCard & { stale: boolean };
@@ -21,6 +21,7 @@ export type Answer =
   | { kind: 'reject'; message: string }
   | { kind: 'no_cards'; message: string; notes?: string[] }
   | { kind: 'clarify'; field: 'merchant' | 'category' | 'amount'; question: string; options: Option[]; confirm: Confirmed; ai?: boolean }
+  | ({ kind: 'blocked' } & Block)
   | { kind: 'safe'; safe: SafeSpend; merchant: string | null }
   | {
     kind: 'pick'; merchant: string | null; merchantId: string | null; category: Category; categoryLabel: string;

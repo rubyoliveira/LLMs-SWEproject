@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { api, dollars, niceDate, type State } from '../api';
 import { CATEGORY_LABEL, type Category } from '../engine/types';
 import { productById } from '../engine/catalog';
+import { owedOn, owedWarning } from '../engine/recommend';
 import { iso } from '../engine/dates';
 import { muted, panel, secondary } from '../ui';
 
@@ -13,9 +15,11 @@ export const SpendingView: React.FC<{ state: State; onState: (s: State) => void;
   const back = recent.reduce((s, t) => s + (t.rewardValue ?? 0) + t.creditApplied, 0);
   const sums = new Map<Category, number>();
   for (const t of recent) sums.set(t.category, (sums.get(t.category) ?? 0) + t.amount);
-  const cards = state.cards.filter((c) => c.active || recent.some((t) => t.cardId === c.id));
-  const owed = cards.reduce((s, c) => s + c.balance, 0);
+  const cards = state.cards.filter((c) => c.active || c.balance > 0 || recent.some((t) => t.cardId === c.id));
+  const owed = owedOn(state.cards);
   const limit = cards.some((c) => c.creditLimit === null) ? null : cards.reduce((s, c) => s + c.creditLimit!, 0);
+  const checking = state.settings.checkingBalance;
+  const warning = owedWarning(owed, state.settings);
   const unknown = recent.filter((t) => t.rewardValue === null).length;
   const imported = recent.some((t) => t.plaidItemId);
   const cats = [...sums].filter(([, amt]) => amt > 0).sort((a, b) => b[1] - a[1]);
@@ -80,16 +84,28 @@ export const SpendingView: React.FC<{ state: State; onState: (s: State) => void;
       </div>
       {state.banks.length > 0 && <button type="button" className={secondary} disabled={busy} onClick={refresh}>{busy ? 'Refreshing…' : 'Refresh purchases'}</button>}
       </div>
+      {warning && (
+        <div role="alert" className="rounded-2xl border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-5 flex gap-3">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-700 dark:text-rose-400" aria-hidden />
+          <div>
+            <p className="font-semibold text-rose-800 dark:text-rose-300">{warning.headline}</p>
+            <p className="text-sm mt-1">{warning.reason}</p>
+          </div>
+        </div>
+      )}
+      {(cards.length > 0 || recent.length > 0) && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Owed now</p><p className={`text-2xl font-bold tracking-tight mt-1 ${warning ? 'text-rose-700 dark:text-rose-400' : ''}`}>{dollars(owed)}</p>{limit !== null && <p className={`${muted} text-sm`}>of {dollars(limit)} limit</p>}</div>
+          <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Checking balance</p><p className="text-2xl font-bold tracking-tight mt-1">{checking === null ? 'Not set' : dollars(checking)}</p>{checking === null && <p className={`${muted} text-sm`}>Add it in Wallet</p>}{checking !== null && state.settings.checkingStale && <p className="text-amber-700 dark:text-amber-400 text-sm">Out of date</p>}</div>
+          <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Spent</p><p className="text-2xl font-bold tracking-tight mt-1">{dollars(total)}</p></div>
+          <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Rewards</p><p className="text-2xl font-bold tracking-tight mt-1">{dollars(back)}</p></div>
+        </div>
+      )}
       {recent.length === 0 && cardList}
       {recent.length === 0 ? (
         <div className={`${panel} p-8 text-center ${muted}`}>{state.banks.length > 0 ? 'No purchases yet. Click "Refresh purchases" to load them from your bank.' : 'Nothing yet. Tap "I used this card" after asking about a purchase.'}</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {cards.length > 0 && <div className={`${panel} p-5 col-span-2 sm:col-span-1`}><p className={`${muted} text-sm`}>Owed now</p><p className="text-2xl font-bold tracking-tight mt-1">{dollars(owed)}</p>{limit !== null && <p className={`${muted} text-sm`}>of {dollars(limit)} limit</p>}</div>}
-            <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Spent</p><p className="text-2xl font-bold tracking-tight mt-1">{dollars(total)}</p></div>
-            <div className={`${panel} p-5`}><p className={`${muted} text-sm`}>Rewards</p><p className="text-2xl font-bold tracking-tight mt-1">{dollars(back)}</p></div>
-          </div>
           <p className={`${muted} text-sm`}>Spent is everything charged in the last 30 days. Owed is your card balance now, after payments.</p>
           {cardList}
           {imported && <p className={`${muted} text-sm`}>Rewards on bank purchases are estimates.{unknown > 0 && ` ${unknown} ${unknown === 1 ? 'is' : 'are'} left out because we don't know that card's rewards.`}</p>}
