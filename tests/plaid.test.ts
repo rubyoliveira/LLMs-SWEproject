@@ -241,6 +241,18 @@ describe('Bank linking (stand-in for Plaid)', () => {
     expect(matchProduct('Gold Card', 'American Express')).toBe('amex-gold');
     expect(matchProduct('Delta SkyMiles Gold', 'American Express')).toBeNull();
     expect(matchProduct('Gold Visa', 'Some Bank')).toBeNull();
-    expect(matchProduct('Chase Sapphire Reserve', 'Chase')).toBeNull();
+    for (const [name, bank, id] of [
+      ['Platinum Card', 'American Express', 'amex-platinum'], ['Blue Cash Everyday', 'American Express', 'amex-blue-cash-everyday'],
+      ['Blue Cash Preferred Card', 'American Express', 'amex-blue-cash-preferred'], ['Chase Sapphire Reserve', 'Chase', 'chase-sapphire-reserve'],
+      ['Chase Freedom Flex', 'Chase', 'chase-freedom-flex'], ['Robinhood Gold Card', 'Robinhood', 'robinhood-gold'],
+      ['Venture X Rewards', 'Capital One', 'capital-one-venture-x'], ['Venture Rewards', 'Capital One', 'capital-one-venture'],
+      ['Quicksilver Rewards', 'Capital One', 'capital-one-quicksilver'], ['Autograph Card', 'Wells Fargo', 'wells-fargo-autograph'],
+      ['Citi Strata Premier Card', 'Citi', 'citi-strata-premier'], ['Discover it Cash Back', 'Discover', 'discover-it'],
+    ]) expect([name, matchProduct(name, bank)]).toEqual([name, id]);
+    // Similar names that are different cards: never guessed.
+    for (const [name, bank] of [['Delta SkyMiles Platinum', 'American Express'], ['Business Platinum Card', 'American Express'], ['VentureOne Rewards', 'Capital One'],
+      ['QuicksilverOne Rewards', 'Capital One'], ['Autograph Journey Card', 'Wells Fargo'], ['Discover it Chrome', 'Discover'], ['Platinum Visa', 'Some Bank'],
+      ['Sapphire Reserve for Business', 'Chase'], ['Venture X Business', 'Capital One']]) expect([name, matchProduct(name, bank)]).toEqual([name, null]);
+    expect(matchProduct('Plaid Platinum Small Business Credit Card', 'Tartan Bank')).toBe('plaid-platinum-business');
   });
 });
