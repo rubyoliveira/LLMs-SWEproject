@@ -19,7 +19,7 @@ export function seedDemo(store: Store, userId: string, now: Date) {
     sample('citi-double-cash', '6190', 265.3, 8000, 21),
   ];
   for (const c of cards) store.saveCard(userId, c);
-  store.saveSettings(userId, { checkingBalance: 820, emergencyBuffer: 200 });
+  store.saveSettings(userId, { checkingBalance: 2600, emergencyBuffer: 200 });
   const rows: [string, Category, number, number, string][] = [
     ['Target', 'superstore', 48.6, 24, 'citi-double-cash'],
     ['Netflix', 'streaming', 17.99, 20, 'chase-sapphire-preferred'],

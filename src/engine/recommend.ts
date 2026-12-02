@@ -99,6 +99,44 @@ const hasRules = (c: WalletCard) => Boolean(productById(c.productId) || c.custom
 const acceptedBy = (merchant: Merchant | null, c: WalletCard) =>
   !merchant?.accepts || (c.network !== null && merchant.accepts.includes(c.network));
 
+/** Everything owed on every card, including turned-off ones. A credit on one card doesn't pay off another. */
+export const owedOn = (cards: WalletCard[]): number => cents(cards.reduce((sum, c) => sum + Math.max(0, c.balance), 0));
+
+export interface Block { headline: string; reason: string; checking: number; owed: number; amount: number | null }
+
+/**
+ * Why no card is recommended, or null when checking covers what is already owed plus this purchase.
+ * Uses the same numbers as the warning on Spending. An unknown checking balance can't be judged.
+ */
+export function checkingBlock(amount: number | null, intent: Purchase['intent'], cards: WalletCard[], s: Settings, now: Date): Block | null {
+  if (s.checkingBalance === null) return null;
+  const have = s.checkingBalance;
+  const owed = owedOn(cards);
+  const left = cents(have - owed);
+  if (amount === null ? left > 0 : amount <= left) return null;
+  const old = s.checkingStale || cards.some((c) => isStale(c, now)) ? ' Some balances are out of date, so refresh your bank in Wallet.' : '';
+  const headline = intent === 'afford' ? "No. Your checking balance doesn't cover this." : "I can't recommend a card for this.";
+  let why = `Your checking account balance is ${money(have)}`;
+  if (owed > 0) {
+    why += ` and you already owe ${money(owed)} on your cards`;
+    why += left < 0 ? `, so you're ${money(-left)} over before buying anything.` : `, which leaves ${money(left)}.`;
+  } else why += '.';
+  if (amount !== null && left >= 0) why += ` This costs ${money(amount)}, so you'd be ${money(cents(amount - left))} short.`;
+  return { headline, reason: why + old, checking: have, owed, amount };
+}
+
+/** For Spending: what is owed on the cards compared with the checking balance. */
+export function owedWarning(owed: number, s: Settings): { headline: string; reason: string } | null {
+  if (s.checkingBalance === null) return null;
+  const have = s.checkingBalance;
+  const old = s.checkingStale ? ' Your checking balance is out of date.' : '';
+  if (cents(owed) > 0 && cents(owed) > have) {
+    return { headline: "You owe more than your checking balance.", reason: `You owe ${money(cents(owed))} on your cards and have ${money(have)} in checking. You're ${money(cents(owed - have))} over.${old}` };
+  }
+  if (have < 0) return { headline: 'Your checking balance is below zero.', reason: `It is ${money(have)}.${old}` };
+  return null;
+}
+
 export function rank(purchase: Purchase, cards: WalletCard[], txns: Txn[], now: Date): { results: CardResult[]; notes: string[] } {
   const notes = [...purchase.notes];
   const category = purchase.category ?? 'other';

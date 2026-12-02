@@ -47,6 +47,7 @@ const ACCOUNT_QUESTION = /\b(apr|interest rate|credit score|balance transfer|cas
 const SIGNAL = /\b(use|using|buy|buying|bought|purchas\w+|spend\w*|pay|paying|paid|order\w*|swip\w+|charge|card|cards|checkout|afford|cost\w*|get|getting|grab\w*|book\w*|fill(?:ing)? up|shop\w*|donat\w+|heading to|going to|renew\w*)\b/i;
 const AFFORD = /\b(can|could|should) i (buy|afford|put|get|spend|charge)\b|\bsafe to (buy|spend|put)\b|\bok(ay)? to (buy|spend)\b|\bhurt my credit\b|\bafford\b/i;
 const WHICH = /\b(which|what|best)\b.{0,20}\bcards?\b|\bcard (should|do|to)\b/i;
+const EACH = /\b(each|apiece|per (?:person|ticket|night|day|item|seat)|a (?:person|ticket|night|seat))\b/i;
 const VAGUE = /\b(store|stores|shop|mall|market|place|somewhere|something|stuff|things?|outlet|boutique|online|there|here)\b/i;
 const HELP = 'Try a store and an amount, like "Chipotle $18".';
 
@@ -75,7 +76,7 @@ function wordsToNumber(a: string, b: string | undefined): number | null {
 export const MAX_AMOUNT = 100000;
 
 /** Only numbers the user actually typed. Never estimated. */
-export function readAmounts(text: string): { amounts: number[]; problem: string | null; statedLimit: number | null } {
+export function readAmounts(text: string): { amounts: number[]; problem: string | null; statedLimit: number | null; repeated?: boolean } {
   let t = text.replace(/(\d),(?=\d{3}\b)/g, '$1');
   let statedLimit: number | null = null;
   const limitRe = /\$?\s*(\d+(?:\.\d+)?)\s*(k)?\s*(?:dollars?\s+)?(?:credit\s+)?limit\b|\blimit\s*(?:is|of|:)?\s*\$?\s*(\d+(?:\.\d+)?)(k)?/gi;
@@ -108,7 +109,7 @@ export function readAmounts(text: string): { amounts: number[]; problem: string 
   const amounts = [...new Set(raw.map((x) => Math.round(x * 100) / 100))];
   if (amounts.some((x) => !(x > 0))) return { amounts: [], problem: 'The amount has to be more than $0. How much is the purchase?', statedLimit };
   if (amounts.some((x) => x > MAX_AMOUNT)) return { amounts: [], problem: 'That amount looks too big to be right. How much is the purchase?', statedLimit };
-  return { amounts, problem: null, statedLimit };
+  return { amounts, problem: null, statedLimit, repeated: raw.length > amounts.length };
 }
 
 /** Edit distance where swapping two neighbours counts once. */
@@ -157,7 +158,7 @@ export function interpret(rawPrompt: unknown, confirmed: Confirmed = {}): Interp
   if (CREATIVE.test(prompt)) return reject(`I only help pick a card for a purchase. ${HELP}`);
 
   const { found, rest } = findMerchants(prompt);
-  const { amounts, problem, statedLimit } = readAmounts(rest);
+  const { amounts, problem, statedLimit, repeated } = readAmounts(rest);
   const afford = AFFORD.test(prompt) && !WHICH.test(prompt);
   if (OFFTOPIC.test(prompt) && amounts.length === 0) return reject(`I only help with purchases. ${HELP}`);
   if (ACCOUNT_QUESTION.test(prompt)) return reject(`I can't answer account questions, only which card to use or whether a purchase is safe. ${HELP}`);
@@ -174,6 +175,9 @@ export function interpret(rawPrompt: unknown, confirmed: Confirmed = {}): Interp
       status: 'clarify', field: 'amount', question: 'I see more than one amount. Which is the purchase?',
       options: amounts.map((a) => ({ label: `$${a.toFixed(2)}`, confirm: { ...confirmed, amount: a } })),
     };
+  } else if (amounts.length === 1 && (repeated || EACH.test(rest))) {
+    // One price, but possibly several items. Guessing low would get past the checking-balance check.
+    return { status: 'clarify', field: 'amount', question: 'What is the total for everything?', options: [] };
   } else amount = amounts[0] ?? null;
 
   const ok = (merchant: Merchant | null, category: Category | null): Interpretation => {

@@ -10,7 +10,7 @@ import { CARD_PRODUCTS, productById } from '../src/engine/catalog.ts';
 import { CATEGORY_LABEL, isCategory, type Category, type Network, type Settings, type WalletCard } from '../src/engine/types.ts';
 import { categoryOptions, interpret, MAX_AMOUNT, type Confirmed } from '../src/engine/interpret.ts';
 import { merchantById } from '../src/engine/merchants.ts';
-import { evaluateCard, rank, safeSpend } from '../src/engine/recommend.ts';
+import { checkingBlock, evaluateCard, rank, safeSpend } from '../src/engine/recommend.ts';
 import { iso, isStale } from '../src/engine/dates.ts';
 
 export interface AppOptions {
@@ -247,10 +247,16 @@ export function createApp({ store, plaid = null, plaidFetch, suggest = null, now
     const cards = store.cards(uid(req));
     if (!cards.some((c) => c.active)) return void res.json({ kind: 'no_cards', message: 'Add a card in Wallet first.' });
     const txns = store.txns(uid(req));
+    const settings = settingsFor(uid(req));
+    // Both kinds of question: never recommend a card for something the user can't cover.
+    const block = checkingBlock(r.amount, r.intent, cards, settings, now());
+    if (block) return void res.json({ kind: 'blocked', ...block });
     if (r.intent === 'afford') {
-      return void res.json({ kind: 'safe', safe: safeSpend(r, String(prompt), cards, txns, settingsFor(uid(req)), now()), merchant: r.merchant?.name ?? null });
+      return void res.json({ kind: 'safe', safe: safeSpend(r, String(prompt), cards, txns, settings, now()), merchant: r.merchant?.name ?? null });
     }
     const { results, notes } = rank(r, cards, txns, now());
+    if (settings.checkingBalance === null) notes.push("I didn't check if you can cover this, because I don't know your checking balance. Add it in Wallet.");
+    else if (settings.checkingStale) notes.push('Your checking balance is out of date. Refresh it in Wallet.');
     if (!results.length) return void res.json({ kind: 'no_cards', message: 'None of your cards work for this purchase.', notes });
     res.json({
       kind: 'pick', merchant: r.merchant?.name ?? null, merchantId: r.merchant?.id ?? null,

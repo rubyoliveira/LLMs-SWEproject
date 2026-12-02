@@ -22,6 +22,8 @@ describe('Bank linking (stand-in for Plaid)', () => {
     p.control.accounts.push({ account_id: 'c2', type: 'credit', subtype: 'credit card', name: 'Plaid Business Credit Card', official_name: 'Plaid Platinum Small Business Credit Card', mask: '9999', balances: { available: 4980, current: 5020, limit: 10000 } });
     const st = await link();
     expect(st.cards.map((c: any) => [c.productId, c.last4, c.balance, c.creditLimit])).toEqual([['plaid-diamond', '3333', 410, 2000], ['plaid-platinum-business', '9999', 5020, 10000]]);
+    expect((await me('POST', '/api/ask', { prompt: 'Chipotle $18' })).data.kind).toBe('blocked'); // owes more than is in checking
+    await me('PUT', '/api/settings', { checkingBalance: 20000, emergencyBuffer: 200 });
     for (const [prompt, top, back] of [['Chipotle $18', 'plaid-diamond', 0.36], ['Shell gas $40', 'plaid-platinum-business', 0.8]] as const) {
       const a = (await me('POST', '/api/ask', { prompt })).data;
       const card = st.cards.find((c: any) => c.productId === top);
@@ -136,6 +138,8 @@ describe('Bank linking (stand-in for Plaid)', () => {
     expect(st.cards).toHaveLength(1);
     expect([c.balance, c.creditLimit, c.last4, c.statementDay, c.productId, c.stale]).toEqual([410, 2000, '3333', 12, null, false]);
     expect(st.settings.checkingBalance).toBe(100);
+    expect((await me('POST', '/api/ask', { prompt: 'Chipotle $18' })).data.kind).toBe('blocked'); // owes more than is in checking
+    await me('PUT', '/api/settings', { checkingBalance: 20000, emergencyBuffer: 200 });
     const a = (await me('POST', '/api/ask', { prompt: 'Chipotle $18' })).data;
     expect([a.kind, a.notes[0]]).toEqual(['no_cards', expect.stringContaining("don't know its rewards")]);
   });
@@ -156,6 +160,7 @@ describe('Bank linking (stand-in for Plaid)', () => {
     expect(s.store.rawToken(st.banks[0].id)).not.toContain('access-secret-1');
   });
   it('expired bank login: asks to reconnect, keeps old balance, marks it out of date', async () => {
+    p.control.accounts[1].balances.available = 5000;
     const st = await link();
     p.control.fail = { path: '/accounts/balance/get', code: 'ITEM_LOGIN_REQUIRED' };
     const r = await refresh(st.banks[0].id);

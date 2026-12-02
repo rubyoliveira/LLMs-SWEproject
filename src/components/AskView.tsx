@@ -99,6 +99,26 @@ const AnswerCard: React.FC<{ answer: Answer; prompt: string; ask: (p: string, c?
     );
   }
 
+  if (answer.kind === 'blocked') {
+    const rows: [string, string][] = [];
+    rows.push(['Checking account balance', dollars(answer.checking)]);
+    if (answer.owed > 0) rows.push(['Already owed on your cards', dollars(answer.owed)]);
+    if (answer.amount !== null) {
+      rows.push(['This purchase', dollars(answer.amount)]);
+      rows.push(['Short by', dollars(answer.owed + answer.amount - answer.checking)]);
+    }
+    return (
+      <div className={`${panel} p-6`}>
+        <h2 className="text-xl font-bold tracking-tight text-rose-700 dark:text-rose-400">{answer.headline}</h2>
+        <p className={`${muted} mt-1.5`}>{answer.reason}</p>
+        <dl className="mt-5 text-sm divide-y divide-[#f0ece7] dark:divide-[#2f2d31]">
+          {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className={muted}>{k}</dt><dd className="font-medium text-right">{v}</dd></div>)}
+        </dl>
+        <button type="button" className={`${secondary} mt-4`} onClick={onWallet}>Update balance in Wallet</button>
+      </div>
+    );
+  }
+
   if (answer.kind === 'clarify') {
     return (
       <div className={`${panel} p-6`}>
@@ -106,7 +126,7 @@ const AnswerCard: React.FC<{ answer: Answer; prompt: string; ask: (p: string, c?
         <div className="flex flex-wrap gap-2 mt-4">
           {answer.options.map((o) => <button key={o.label} type="button" className={secondary} onClick={() => ask(prompt, o.confirm)}>{o.label}</button>)}
         </div>
-        {answer.field === 'amount' && answer.options.length === 0 && <AmountForm label="Continue" onAmount={(amount) => ask(prompt, { ...answer.confirm, amount })} />}
+        {answer.field === 'amount' && <AmountForm label={answer.options.length ? 'Use this total' : 'Continue'} onAmount={(amount) => ask(prompt, { ...answer.confirm, amount })} />}
       </div>
     );
   }
